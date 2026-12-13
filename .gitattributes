@@ -1,0 +1,5 @@
+# The Flask demo's page files (HTML/CSS/JS) are not counted in GitHub's
+# language bar; notebooks are counted as Python.
+app/static/** linguist-detectable=false
+app/templates/** linguist-detectable=false
+*.ipynb linguist-language=Python

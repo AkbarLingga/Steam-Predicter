@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#a3161c"><title>Indie Signal: Studio prediksi Steam</title>
+<link rel="icon" href="/signal.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/Rye-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/studio.css">
+<script>document.documentElement.classList.add('js')</script>
+<script defer src="/studio.js"></script>
+</head>
+<body>
+<header class="poster">
+  <div class="poster-art" aria-hidden="true"></div>
+  <div class="dust" aria-hidden="true">
+    {%- for i in range(18) %}
+      <span style="--x: {{ (i * 37 + 11) % 100 }}%; --d: {{ 11 + (i % 5) * 3 }}s; --t: -{{ (i * 1.9) | round(1) }}s; --s: {{ 2 + i % 3 }}px; --sway: {{ (1 if i % 2 else -1) * (14 + i % 4 * 9) }}px"></span>
+    {%- endfor %}
+  </div>
+  <h1><span><span>Indie</span></span><span><span>Signal</span></span></h1>
+  <div class="poster-foot">
+    <p>Seberapa besar peluang game indie-mu disukai pemain Steam? Isi profil game, lalu model Random Forest menghitung peluangnya.</p>
+    <nav aria-label="Bagian halaman"><a href="#simulator">Simulator</a><a href="#proyek">Proyek</a><a href="#evaluasi">Hasil uji</a><a href="#dataset">Data</a></nav>
+    <small>{{ report.total | id_num }} game indie Steam, rilis 2023–2024</small>
+  </div>
+</header>
+
+<main>
+<section class="pinned" id="simulator" aria-labelledby="sim-title" style="--r: -.35deg">
+ <div class="sheet">
+  <h2 id="sim-title">Profil game</h2>
+  <p class="lede">Ceritakan game-mu seperti di halaman toko Steam. Mulai dari contoh di bawah atau isi sendiri.</p>
+  <div class="presets" role="group" aria-label="Contoh profil">
+    <button type="button" data-preset="story">Petualangan bercerita</button>
+    <button type="button" data-preset="cozy">Game santai kecil</button>
+    <button type="button" data-preset="online">Multiplayer kompetitif</button>
+    <button type="button" data-preset="openworld">Open world berat</button>
+  </div>
+
+  <form action="/prediksi" method="post">
+    <fieldset class="group">
+      <legend>Cerita dan dunia</legend>
+      <p class="note">Model mengenali ini dari deskripsi game yang ditulis developer di Steam.</p>
+      <div class="ticks">
+      {%- for key, (text, hint) in story.items() %}
+        <label class="tick"><input type="checkbox" name="{{ key }}" value="1"{{ ' checked' if key in ['story_focus','exploration'] }}><span class="box" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3.5 10.5 8 15.5 17 3.5"/></svg></span><span><b>{{ text }}</b><small>{{ hint }}</small></span></label>
+      {%- endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>Genre</legend>
+      <div class="chips">
+        {% for genre in report.genres %}<label><input type="checkbox" name="genres[]" value="{{ genre }}"{{ ' checked' if genre in ['Adventure','RPG'] }}><span>{{ genre }}</span></label>{% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>Cara main</legend>
+      <div class="chips">
+        {% for key, text in play.items() %}<label><input type="checkbox" name="{{ key }}" value="1"{{ ' checked' if key in ['single_player','controller'] }}><span>{{ text }}</span></label>{% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>Spesifikasi PC minimum</legend>
+      <p class="note">Sesuai kolom “Minimum” di halaman toko. Pilih “Tidak dicantumkan” bila developer tidak menulisnya.</p>
+      <div class="grid">
+      {%- for key, (text, options, default) in specs.items() %}
+        <label class="field">{{ text }}<select name="{{ key }}">
+          {% for value, option in options %}<option value="{{ value }}"{{ ' selected' if value == default }}>{{ option }}</option>{% endfor %}
+        </select></label>
+      {%- endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>Harga dan jangkauan</legend>
+      <div class="grid">
+      {%- for key, (text, default, low, high, step, hint) in (numbers.items() | list)[:3] %}
+        <label class="field">{{ text }}<input type="number" name="{{ key }}" value="{{ default }}" min="{{ low }}" max="{{ high }}" step="{{ step }}" required><small>{{ hint }}</small></label>
+      {%- endfor %}
+        <label class="field">Batas usia<select name="required_age">{% for value, text in ages %}<option value="{{ value }}">{{ text }}</option>{% endfor %}</select><small>Rating usia di Steam.</small></label>
+      </div>
+      <div class="chips">
+        {% for key, text in reach.items() %}<label><input type="checkbox" name="{{ key }}" value="1"{{ ' checked' if key == 'self_published' }}><span>{{ text }}</span></label>{% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>Halaman toko dan konten</legend>
+      <div class="grid">
+      {%- for key, (text, default, low, high, step, hint) in (numbers.items() | list)[3:] %}
+        <label class="field">{{ text }}<input type="number" name="{{ key }}" value="{{ default }}" min="{{ low }}" max="{{ high }}" step="{{ step }}" required><small>{{ hint }}</small></label>
+      {%- endfor %}
+      </div>
+    </fieldset>
+
+    <button class="predict" type="submit">
+      <svg class="cylinder" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><g><circle cx="20" cy="9" r="4.2"/><circle cx="29.5" cy="14.5" r="4.2"/><circle cx="29.5" cy="25.5" r="4.2"/><circle cx="20" cy="31" r="4.2"/><circle cx="10.5" cy="25.5" r="4.2"/><circle cx="10.5" cy="14.5" r="4.2"/></g><circle cx="20" cy="20" r="2.6"/></svg>
+      <span>Hitung peluang</span>
+    </button>
+  </form>
+  <div id="result" role="status" aria-live="polite" hidden></div>
+ </div>
+</section>
+
+<section class="pinned photo" aria-labelledby="vice-title" style="--r: .8deg">
+  <div class="vice">
+    <div class="vice-copy">
+      <h2 id="vice-title">Dunia yang hidup menjual game</h2>
+      <p>Red Dead dan GTA dikenang karena cerita dan dunianya. Simulator ini ikut membaca hal itu pada game indie: cerita, lore, eksplorasi, sampai spesifikasi yang dibutuhkan.</p>
+    </div>
+  </div>
+</section>
+
+<section class="pinned" id="proyek" aria-labelledby="proj-title" style="--r: .3deg">
+ <div class="sheet">
+  <h2 id="proj-title">Jejak pengerjaan</h2>
+  <p class="lede">Proyek PjBL Machine Learning: memprediksi apakah game indie di Steam akan diterima baik, hanya dari hal yang terlihat di halaman tokonya.</p>
+  <dl class="ledger">
+    <div><dt>Data</dt><dd>{{ report.total | id_num }} game, dikumpulkan sendiri dari Steam</dd></div>
+    <div><dt>Model utama</dt><dd>Random Forest, {{ report.features | length }} atribut</dd></div>
+    <div><dt>Alat</dt><dd>Python, scikit-learn, Flask</dd></div>
+  </dl>
+  <ol class="trail">
+    <li><h3>Mengumpulkan data</h3><p>Hasil pencarian Steam dan API appdetails untuk game bertag Indie rilis 2023–2024 dengan sedikitnya 20 ulasan.</p></li>
+    <li><h3>Membaca halaman toko</h3><p>Deskripsi diurai menjadi tanda cerita, lore, dan eksplorasi. Kolom “Minimum” diurai menjadi RAM, penyimpanan, kartu grafis, dan prosesor.</p></li>
+    <li><h3>Melatih empat model</h3><p>{{ report.train | id_num }} game rilis 2023 dengan validasi kronologis. Hiperparameter dipilih berdasarkan F1-makro.</p></li>
+    <li><h3>Menguji di masa depan</h3><p>{{ report.test | id_num }} game rilis 2024 dipakai sebagai ujian akhir. Random Forest mencapai F1-makro {{ report.models['Random Forest'].f1_macro | id_num(3) }}.</p></li>
+  </ol>
+ </div>
+</section>
+
+<section class="pinned" id="evaluasi" aria-labelledby="eval-title" style="--r: -.45deg">
+ <div class="sheet">
+  <h2 id="eval-title">Hasil uji model</h2>
+  <p class="lede">Semua model dilatih pada game rilis 2023, lalu diuji pada game rilis 2024 yang belum pernah dilihatnya.</p>
+  <div class="table-wrap"><table><thead><tr><th scope="col">Model</th><th scope="col">F1-makro</th><th scope="col">Akurasi</th><th scope="col">ROC-AUC</th></tr></thead><tbody>
+  {% for name, score in report.models.items() %}<tr{{ ' class="pick"' | safe if name == 'Random Forest' }}><th scope="row">{{ name }}{% if name == 'Random Forest' %} <em>dipakai simulator</em>{% endif %}</th>{% for metric in ['f1_macro','accuracy','roc_auc'] %}<td>{{ score[metric] | id_num(3) }}</td>{% endfor %}</tr>{% endfor %}
+  </tbody></table></div>
+  <p class="note">Random Forest + tag hanya pembanding, karena tag pemain baru terbentuk setelah game rilis.</p>
+
+  <h3>Yang paling menggeser prediksi</h3>
+  <p class="note">Seberapa jauh F1-makro turun saat nilai atribut diacak pada data uji.</p>
+  <ol class="bars">
+  {%- for key, value in top.items() %}
+    <li style="--i: {{ loop.index0 }}"><span>{{ label(key) }}</span><i style="--w: {{ (100 * value / peak) | round | int }}%"></i><b>{{ value | id_num(3) }}</b></li>
+  {%- endfor %}
+  </ol>
+ </div>
+</section>
+
+<section class="pinned" id="dataset" aria-labelledby="data-title" style="--r: .4deg">
+ <div class="sheet">
+  <h2 id="data-title">Tentang datanya</h2>
+  <p>Satu baris mewakili satu game bertag Indie dengan sedikitnya 20 ulasan. Sebuah game dianggap diterima baik bila sedikitnya 80% ulasannya positif; {{ (100 * report.positive / report.total) | id_num }}% game di sampel mencapainya.</p>
+  <p>Atribut cerita dan cara main dibaca dari deskripsi serta kategori Steam. Spesifikasi diambil dari kolom “Minimum”. Hanya {{ (100 * report.specs_known.vram_gb / report.total) | id_num }}% game mencantumkan memori kartu grafis, jadi pilihan “Tidak dicantumkan” juga punya makna bagi model.</p>
+  <p>Skor adalah perkiraan peluang dalam sampel ini, bukan ramalan penjualan. Halaman toko direkam setelah rilis dan bisa berubah.</p>
+ </div>
+</section>
+<footer>Indie Signal, proyek PjBL Machine Learning</footer>
+</main>
+</body></html>

@@ -1,0 +1,15 @@
+# Caches
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Old Laravel/Rust demo and scraping logs: kept locally only, the project is Python
+web/
+inference/
+logs/
+
+# Submission packages are built by scripts/make_package.py
+PJBL_ML_*.zip
+
+# Unsanitized raw archives (contain support e-mails); see scripts/sanitize_raw.py
+data/private/
